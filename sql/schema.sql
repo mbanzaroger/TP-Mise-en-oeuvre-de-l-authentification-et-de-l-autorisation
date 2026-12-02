@@ -6,6 +6,7 @@
 --    cpetit  / Dev123!     (Développeur)
 --    dnguyen / Invite123!  (Invité, compte DÉSACTIVÉ)
 -- =====================================================================
+SET NAMES utf8mb4;
 DROP DATABASE IF EXISTS rbac_tp;
 CREATE DATABASE rbac_tp CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE rbac_tp;

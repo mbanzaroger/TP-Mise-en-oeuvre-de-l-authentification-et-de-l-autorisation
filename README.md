@@ -99,3 +99,13 @@ Chaque test apparaît dans `audit.php` (filtre « Refusés »).
 - Contrôle d'accès **côté serveur** sur chaque page et chaque action
 - Garde-fou : impossible de supprimer le dernier accès administrateur
 - Journal d'audit de toutes les décisions
+
+## Captures d'écran
+
+| | |
+|---|---|
+| Connexion ![](docs/captures/1-connexion.png) | Compte désactivé ![](docs/captures/2-compte-desactive.png) |
+| Espace administrateur ![](docs/captures/3-espace-admin.png) | Utilisateurs ![](docs/captures/4-utilisateurs.png) |
+| Rôles ![](docs/captures/5-roles.png) | Ressources ![](docs/captures/6-ressources.png) |
+| Vérification ![](docs/captures/7-verification.png) | Accès refusé (403) ![](docs/captures/8-acces-refuse-403.png) |
+| Journal ![](docs/captures/9-journal.png) | |
