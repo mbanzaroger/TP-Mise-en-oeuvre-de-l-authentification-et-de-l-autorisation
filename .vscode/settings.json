@@ -1,0 +1,12 @@
+{
+  // Protocole et nom des ports transférés par Codespaces / VS Code.
+  // 8443 et 9443 parlent HTTPS : le proxy GitHub doit s'y connecter en HTTPS,
+  // sinon il envoie du HTTP en clair et Traefik répond « 404 page not found ».
+  "remote.portsAttributes": {
+    "8080": { "label": "Site Docker - HTTP (redirige)", "protocol": "http" },
+    "8443": { "label": "Site Docker - HTTPS", "protocol": "https" },
+    "8081": { "label": "Adminer (base de données)", "protocol": "http" },
+    "9080": { "label": "Site Kubernetes - HTTP (redirige)", "protocol": "http" },
+    "9443": { "label": "Site Kubernetes - HTTPS (cert-manager)", "protocol": "https" }
+  }
+}
