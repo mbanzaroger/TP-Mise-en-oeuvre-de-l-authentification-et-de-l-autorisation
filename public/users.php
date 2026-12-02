@@ -11,8 +11,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $pass  = $_POST['password'] ?? '';
         if (!preg_match('/^[a-z0-9._-]{2,30}$/', $login) || $name === '') {
             flash('Nom ou identifiant invalide (minuscules, chiffres, . _ -).', 'no');
-        } elseif (strlen($pass) < 8) {
-            flash('Le mot de passe doit faire au moins 8 caractères.', 'no');
+        } elseif ($err = password_error($pass)) {
+            flash($err, 'no');
         } elseif (q('SELECT 1 FROM users WHERE login = ?', [$login])->fetch()) {
             flash('Cet identifiant existe déjà.', 'no');
         } else {
@@ -34,11 +34,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($op === 'delete') {
         if ($id === (int)$me['id']) flash('Vous ne pouvez pas supprimer votre propre compte.', 'no');
         else { q('DELETE FROM users WHERE id = ?', [$id]); flash('Utilisateur supprimé.'); }
-    }
-    if ($op === 'password') {
-        $pass = $_POST['password'] ?? '';
-        if (strlen($pass) < 8) flash('Mot de passe trop court (8 caractères minimum).', 'no');
-        else { q('UPDATE users SET password_hash = ? WHERE id = ?', [password_hash($pass, PASSWORD_DEFAULT), $id]); flash('Mot de passe modifié.'); }
     }
     redirect('users.php');
 }
@@ -71,8 +66,7 @@ page_start('Utilisateurs', $me);
   <form method="post"><?= csrf() ?><input type="hidden" name="id" value="<?= $u['id'] ?>">
     <button class="btn ghost small" name="op" value="toggle"><?= $u['active'] ? 'Désactiver' : 'Activer' ?></button>
     <button class="btn ghost small danger" name="op" value="delete" onclick="return confirm('Supprimer ce compte ?')">Supprimer</button></form>
-  <form method="post" class="row"><?= csrf() ?><input type="hidden" name="id" value="<?= $u['id'] ?>"><input type="hidden" name="op" value="password">
-    <input name="password" type="password" minlength="8" placeholder="Nouveau mot de passe" required class="small"><button class="btn ghost small">OK</button></form>
+  <a class="btn ghost small" href="reset_password.php?id=<?= $u['id'] ?>">Réinitialiser le mot de passe</a>
 </td></tr>
 <?php endforeach ?></tbody></table></div>
 </div>

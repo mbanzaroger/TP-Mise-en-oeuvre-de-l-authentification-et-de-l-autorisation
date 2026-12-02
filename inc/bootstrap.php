@@ -13,8 +13,10 @@ const DB_PASS = 'rbac_pass';
 const ACTIONS = ['lire', 'ecrire', 'supprimer', 'administrer'];
 const ADMIN_RESOURCE = 1; // "Console d'administration"
 
-session_set_cookie_params(['httponly' => true, 'samesite' => 'Strict']);
-session_start();
+if (PHP_SAPI !== 'cli') {   // pas de session pour les scripts en ligne de commande
+    session_set_cookie_params(['httponly' => true, 'samesite' => 'Strict']);
+    session_start();
+}
 
 function db(): PDO {
     static $pdo = null;
@@ -48,7 +50,36 @@ function current_user(): ?array {
 function require_login(): array {
     $u = current_user();
     if (!$u) { header('Location: login.php'); exit; }
+    // Mot de passe réinitialisé par un admin : changement obligatoire avant toute autre page
+    if (!empty($u['must_change_password'])
+        && !in_array(basename($_SERVER['SCRIPT_NAME']), ['change_password.php', 'logout.php'], true)) {
+        header('Location: change_password.php'); exit;
+    }
     return $u;
+}
+
+// Politique de mot de passe : renvoie un message d'erreur, ou null si le mot de passe est valide
+function password_error(string $p): ?string {
+    if (strlen($p) < 8) return 'Le mot de passe doit faire au moins 8 caractères.';
+    if (!preg_match('/[a-z]/', $p) || !preg_match('/[A-Z]/', $p) || !preg_match('/\d/', $p))
+        return 'Le mot de passe doit contenir une minuscule, une majuscule et un chiffre.';
+    return null;
+}
+
+// Mot de passe temporaire aléatoire (sans caractères ambigus comme 0/O ou 1/l)
+function temp_password(): string {
+    $sets = ['ABCDEFGHJKLMNPQRSTUVWXYZ', 'abcdefghijkmnopqrstuvwxyz', '23456789'];
+    $all = implode('', $sets);
+    $p = '';
+    foreach ($sets as $set) $p .= $set[random_int(0, strlen($set) - 1)];
+    while (strlen($p) < 12) $p .= $all[random_int(0, strlen($all) - 1)];
+    return str_shuffle($p);
+}
+
+// Réinitialisation par l'administrateur (utilisée par la page web et le script CLI)
+function reset_password(int $userId, string $newPassword, bool $mustChange = true): void {
+    q('UPDATE users SET password_hash = ?, must_change_password = ? WHERE id = ?',
+        [password_hash($newPassword, PASSWORD_DEFAULT), (int)$mustChange, $userId]);
 }
 
 // --------------------------------------------------- Moteur de décision
@@ -116,7 +147,7 @@ function csrf(): string {
     return '<input type="hidden" name="csrf" value="' . $_SESSION['csrf'] . '">';
 }
 function check_csrf(): void {
-    if ($_SERVER['REQUEST_METHOD'] === 'POST' &&
+    if (PHP_SAPI !== 'cli' && $_SERVER['REQUEST_METHOD'] === 'POST' &&
         !hash_equals($_SESSION['csrf'] ?? '', $_POST['csrf'] ?? '')) {
         http_response_code(400); exit('Jeton CSRF invalide.');
     }

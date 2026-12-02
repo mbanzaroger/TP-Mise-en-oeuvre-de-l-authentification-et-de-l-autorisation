@@ -65,6 +65,27 @@ php -S localhost:8080 -t public
 ```
 Le compte MySQL de l'application n'a que les droits SELECT / INSERT / UPDATE / DELETE : le moindre privilège s'applique aussi à la base.
 
+## Mot de passe oublié
+
+**Depuis le site (administrateur)** : *Utilisateurs* → **Réinitialiser le mot de passe** (page `reset_password.php`).
+- soit un mot de passe temporaire est généré et affiché une seule fois,
+- soit l'administrateur en saisit un.
+Par défaut, l'utilisateur doit le changer à sa prochaine connexion (`change_password.php`) : il ne peut ouvrir aucune autre page avant.
+
+**En ligne de commande** (si l'administrateur lui-même a oublié son mot de passe) :
+```bash
+docker compose exec app php scripts/reset-password.php amartin               # Docker
+php scripts/reset-password.php amartin                                       # sans Docker
+php scripts/reset-password.php amartin MonNouveauMdp1                        # mot de passe choisi
+```
+
+Règles : 8 caractères minimum, une minuscule, une majuscule, un chiffre. Chaque réinitialisation est inscrite au journal.
+
+**Base créée avant cette fonctionnalité** : ajouter la colonne une fois.
+```bash
+docker compose exec -T db mariadb -uroot -proot < sql/migration_001_reset_password.sql
+```
+
 ## Comptes de test
 
 | Identifiant | Mot de passe | Rôle | Particularité |

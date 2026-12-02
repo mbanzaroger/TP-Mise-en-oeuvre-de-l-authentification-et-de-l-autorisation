@@ -18,6 +18,7 @@ CREATE TABLE users (
   login         VARCHAR(30)  NOT NULL UNIQUE,
   password_hash VARCHAR(255) NOT NULL,
   active        TINYINT(1)   NOT NULL DEFAULT 1,
+  must_change_password TINYINT(1) NOT NULL DEFAULT 0,   -- 1 = doit changer son mot de passe à la connexion
   created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
