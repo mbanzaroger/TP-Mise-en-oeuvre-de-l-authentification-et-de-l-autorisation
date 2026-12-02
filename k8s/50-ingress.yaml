@@ -15,6 +15,18 @@ spec:
     port: "9443"
     permanent: true
 ---
+# Supprime un éventuel en-tête d'identité client forgé (seule la route mTLS le pose)
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: strip-client-cert
+  namespace: rbac-tp
+spec:
+  headers:
+    customRequestHeaders:
+      X-Forwarded-Tls-Client-Cert-Info: ""
+      X-Forwarded-Tls-Client-Cert: ""
+---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -23,6 +35,7 @@ metadata:
   annotations:
     traefik.ingress.kubernetes.io/router.entrypoints: websecure
     traefik.ingress.kubernetes.io/router.tls: "true"
+    traefik.ingress.kubernetes.io/router.middlewares: rbac-tp-strip-client-cert@kubernetescrd
 spec:
   ingressClassName: traefik
   tls:

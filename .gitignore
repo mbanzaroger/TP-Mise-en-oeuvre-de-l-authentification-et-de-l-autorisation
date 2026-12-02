@@ -3,3 +3,4 @@
 .env
 certs/
 k8s/tp-root-ca.crt
+k8s/clients/

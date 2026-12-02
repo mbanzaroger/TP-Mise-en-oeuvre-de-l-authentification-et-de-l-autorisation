@@ -119,6 +119,14 @@ bash k8s/destroy.sh       # supprime le cluster
 ```
 Accès : port **9443** (HTTPS) ; le port 9080 redirige vers HTTPS.
 
+### TP – Mise en œuvre du mTLS
+
+Fiche du TP : [`docs/TP-MTLS.md`](docs/TP-MTLS.md). Sur le cluster du TP cert-manager :
+```bash
+bash k8s/mtls.sh          # déploie le mTLS et vérifie l'authentification bidirectionnelle
+```
+`https://mtls.localhost:9443` exige un certificat client signé par la CA clients (cert-manager).
+
 ## Mot de passe oublié
 
 **Depuis le site (administrateur)** : *Utilisateurs* → **Réinitialiser le mot de passe** (page `reset_password.php`).

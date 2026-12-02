@@ -1,0 +1,121 @@
+# =====================================================================
+#  TP – Mise en œuvre du mTLS (TLS mutuel)
+#
+#  En TLS classique, seul le SERVEUR prouve son identité.
+#  En mTLS, le CLIENT doit aussi présenter un certificat, signé par une
+#  CA que le serveur reconnaît : authentification bidirectionnelle.
+#
+#   Certificate  client-ca        -> CA dédiée aux clients (secret client-ca)
+#   Issuer       client-ca-issuer -> signe les certificats clients
+#   Certificate  client-amartin   -> certificat client (usage "client auth")
+#   Certificate  client-mauvais-usage -> contre-exemple (usage "server auth")
+#   TLSOption    mtls             -> Traefik EXIGE et VÉRIFIE le certificat client
+#   Middleware   client-cert-info -> transmet l'identité du client à l'appli
+#   Ingress      rbac-mtls        -> https://mtls.localhost:9443 (mTLS obligatoire)
+# =====================================================================
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: client-ca
+  namespace: rbac-tp
+spec:
+  isCA: true
+  commonName: TP Client CA
+  subject:
+    organizations: ["CESI - TP RBAC"]
+  secretName: client-ca
+  duration: 87600h
+  privateKey: { algorithm: ECDSA, size: 256 }
+  issuerRef: { name: selfsigned, kind: ClusterIssuer, group: cert-manager.io }
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: client-ca-issuer
+  namespace: rbac-tp
+spec:
+  ca:
+    secretName: client-ca
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: client-amartin
+  namespace: rbac-tp
+spec:
+  secretName: client-amartin
+  commonName: amartin
+  subject:
+    organizations: ["CESI - TP RBAC"]
+    organizationalUnits: ["Administrateurs"]
+  emailAddresses: ["amartin@tp-rbac.local"]
+  duration: 720h                     # 30 jours
+  renewBefore: 240h
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Always }
+  usages: [client auth, digital signature]   # utilisable UNIQUEMENT comme client
+  issuerRef: { name: client-ca-issuer, kind: Issuer, group: cert-manager.io }
+---
+# Contre-exemple : signé par la bonne CA, mais prévu pour un SERVEUR.
+# Il doit être refusé comme certificat client (mauvais usage).
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: client-mauvais-usage
+  namespace: rbac-tp
+spec:
+  secretName: client-mauvais-usage
+  commonName: serveur-pas-client
+  duration: 720h
+  privateKey: { algorithm: ECDSA, size: 256 }
+  usages: [server auth, digital signature]
+  issuerRef: { name: client-ca-issuer, kind: Issuer, group: cert-manager.io }
+---
+apiVersion: traefik.io/v1alpha1
+kind: TLSOption
+metadata:
+  name: mtls
+  namespace: rbac-tp
+spec:
+  minVersion: VersionTLS12
+  sniStrict: true                    # refuse les connexions sans le bon nom (SNI)
+  clientAuth:
+    secretNames: [client-ca]         # CA de confiance pour les clients (clé ca.crt)
+    clientAuthType: RequireAndVerifyClientCert
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: client-cert-info
+  namespace: rbac-tp
+spec:
+  passTLSClientCert:
+    info:
+      notAfter: true
+      notBefore: true
+      serialNumber: true
+      subject: { commonName: true, organization: true, organizationalUnit: true }
+      issuer: { commonName: true, organization: true }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: rbac-mtls
+  namespace: rbac-tp
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    traefik.ingress.kubernetes.io/router.tls.options: rbac-tp-mtls@kubernetescrd
+    traefik.ingress.kubernetes.io/router.middlewares: rbac-tp-client-cert-info@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [mtls.localhost]
+      secretName: rbac-tls
+  rules:
+    - host: mtls.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: rbac-app, port: { number: 80 } }
