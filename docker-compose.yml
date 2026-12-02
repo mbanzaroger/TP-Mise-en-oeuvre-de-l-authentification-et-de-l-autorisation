@@ -13,7 +13,9 @@ services:
       - "8443:443"    # HTTPS
     environment:
       SERVER_NAME: localhost
-      HTTPS_PORT: "8443"
+      # Adresse vers laquelle HTTP redirige. En Codespaces, lancer d'abord :
+      #   sh scripts/codespaces-env.sh   (écrit HTTPS_URL dans le fichier .env)
+      HTTPS_URL: ${HTTPS_URL:-https://localhost:8443}
       DB_HOST: db
       DB_USER: root
       DB_PASS: root

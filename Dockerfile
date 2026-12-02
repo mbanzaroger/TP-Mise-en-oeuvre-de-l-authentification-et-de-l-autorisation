@@ -13,7 +13,7 @@ RUN sh /usr/local/bin/generate-cert.sh /etc/ssl/rbac
 # Virtual hosts : HTTP -> HTTPS, puis HTTPS
 COPY docker/apache-ssl.conf /etc/apache2/sites-available/000-default.conf
 ENV SERVER_NAME=localhost \
-    HTTPS_PORT=8443 \
+    HTTPS_URL=https://localhost:8443 \
     HSTS_BY_SERVER=1
 
 COPY . /var/www/html/

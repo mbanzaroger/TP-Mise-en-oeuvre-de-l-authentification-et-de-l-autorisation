@@ -82,7 +82,12 @@ Mise en œuvre :
 
 **En local** (`https://localhost:8443`) : le navigateur affiche un avertissement car le certificat est auto-signé → *Paramètres avancés* → *Continuer vers localhost*.
 
-**Dans GitHub Codespaces** : onglet *Ports* → clic droit sur **8443** → *Modifier le protocole du port* → **HTTPS**, puis ouvrir 🌐.
+**Dans GitHub Codespaces** : le site ne tourne pas sur votre PC, `localhost` ne fonctionne donc pas dans le navigateur.
+```bash
+sh scripts/codespaces-env.sh      # la redirection HTTP -> HTTPS vise l'adresse publique du port 8443
+docker compose up -d --build
+```
+Puis onglet *Ports* → clic droit sur **8443** → *Modifier le protocole du port* → **HTTPS**, puis ouvrir 🌐.
 
 **Vérifier en ligne de commande** :
 ```bash
