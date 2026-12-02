@@ -26,7 +26,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 page_start('Changer mon mot de passe', $u);
 ?>
 <?php if ($u['must_change_password']): ?>
-<p class="flash no">Votre mot de passe a été réinitialisé par un administrateur. Choisissez-en un nouveau pour continuer.</p>
+<p class="flash no">Votre mot de passe vous a été transmis par un administrateur. Pour votre sécurité, choisissez votre propre mot de passe avant de continuer.</p>
 <?php endif ?>
 <form method="post" class="card narrow"><?= csrf() ?>
   <label for="cur">Mot de passe actuel (ou temporaire)</label>

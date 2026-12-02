@@ -17,8 +17,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flash('Cet identifiant existe déjà.', 'no');
         } else {
             db()->beginTransaction();
-            q('INSERT INTO users (full_name, login, password_hash) VALUES (?,?,?)',
-                [$name, $login, password_hash($pass, PASSWORD_DEFAULT)]);
+            // must_change_password = 1 : l'utilisateur devra choisir son propre mot de passe à la 1re connexion
+            q('INSERT INTO users (full_name, login, password_hash, must_change_password) VALUES (?,?,?,?)',
+                [$name, $login, password_hash($pass, PASSWORD_DEFAULT), isset($_POST['must_change']) ? 1 : 0]);
             $uid = (int)db()->lastInsertId();
             foreach ((array)($_POST['roles'] ?? []) as $rid)
                 q('INSERT INTO user_roles VALUES (?,?)', [$uid, (int)$rid]);
@@ -54,6 +55,8 @@ page_start('Utilisateurs', $me);
   <div class="checks"><?php foreach ($roles as $r): ?>
     <label><input type="checkbox" name="roles[]" value="<?= $r['id'] ?>"> <?= e($r['name']) ?></label>
   <?php endforeach ?></div>
+  <label class="inline"><input type="checkbox" name="must_change" checked> Obliger l'utilisateur à changer ce mot de passe à sa première connexion</label>
+  <p class="note">8 caractères minimum, avec une minuscule, une majuscule et un chiffre.</p>
   <button class="btn">Créer</button>
 </form>
 <div class="card"><h2>Comptes (<?= count($users) ?>)</h2>
@@ -61,7 +64,7 @@ page_start('Utilisateurs', $me);
 <?php foreach ($users as $u): ?>
 <tr><td><?= e($u['login']) ?></td><td><?= e($u['full_name']) ?></td>
 <td><?= $u['roles'] ? e($u['roles']) : '<span class="no">aucun</span>' ?></td>
-<td><?= $u['active'] ? '<span class="yes">actif</span>' : '<span class="no">désactivé</span>' ?></td>
+<td><?= $u['active'] ? '<span class="yes">actif</span>' : '<span class="no">désactivé</span>' ?><?= $u['must_change_password'] ? '<br><small class="note">mot de passe à changer</small>' : '' ?></td>
 <td class="row">
   <form method="post"><?= csrf() ?><input type="hidden" name="id" value="<?= $u['id'] ?>">
     <button class="btn ghost small" name="op" value="toggle"><?= $u['active'] ? 'Désactiver' : 'Activer' ?></button>

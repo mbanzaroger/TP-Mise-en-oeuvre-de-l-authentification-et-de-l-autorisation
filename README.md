@@ -70,7 +70,7 @@ Le compte MySQL de l'application n'a que les droits SELECT / INSERT / UPDATE / D
 **Depuis le site (administrateur)** : *Utilisateurs* → **Réinitialiser le mot de passe** (page `reset_password.php`).
 - soit un mot de passe temporaire est généré et affiché une seule fois,
 - soit l'administrateur en saisit un.
-Par défaut, l'utilisateur doit le changer à sa prochaine connexion (`change_password.php`) : il ne peut ouvrir aucune autre page avant.
+Même chose à la **création** d'un compte. Par défaut, l'utilisateur doit changer le mot de passe transmis à sa prochaine connexion (`change_password.php`) : il ne peut ouvrir aucune autre page avant.
 
 **En ligne de commande** (si l'administrateur lui-même a oublié son mot de passe) :
 ```bash
@@ -139,4 +139,4 @@ Chaque test apparaît dans `audit.php` (filtre « Refusés »).
 | Espace administrateur ![](docs/captures/3-espace-admin.png) | Utilisateurs ![](docs/captures/4-utilisateurs.png) |
 | Rôles ![](docs/captures/5-roles.png) | Ressources ![](docs/captures/6-ressources.png) |
 | Vérification ![](docs/captures/7-verification.png) | Accès refusé (403) ![](docs/captures/8-acces-refuse-403.png) |
-| Journal ![](docs/captures/9-journal.png) | |
+| Journal ![](docs/captures/9-journal.png) | Changement obligatoire ![](docs/captures/10-changement-mot-de-passe-obligatoire.png) |
