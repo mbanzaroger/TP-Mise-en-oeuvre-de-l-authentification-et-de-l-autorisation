@@ -2,6 +2,10 @@
 # Vérifie l'accès HTTPS et la chaîne de confiance du certificat émis par cert-manager.
 set -uo pipefail
 cd "$(dirname "$0")/.."
+if ! kubectl get namespace rbac-tp >/dev/null 2>&1; then
+  echo "L'application n'est pas encore déployée : lancez d'abord  bash k8s/deploy.sh"
+  exit 1
+fi
 H=rbac.localhost; P=9443
 R="--resolve $H:$P:127.0.0.1"
 [ -f k8s/tp-root-ca.crt ] || kubectl -n cert-manager get secret tp-root-ca -o jsonpath='{.data.ca\.crt}' | base64 -d > k8s/tp-root-ca.crt

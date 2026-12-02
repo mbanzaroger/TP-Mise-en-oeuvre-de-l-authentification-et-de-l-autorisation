@@ -50,8 +50,17 @@ done
 
 # --- 3. Image de l'application -----------------------------------------
 say "Construction de l'image de l'application"
-docker build -q -t rbac-app:tp . >/dev/null
-k3d image import rbac-app:tp -c "$CLUSTER" >/dev/null
+# Si le cache de construction de Docker est abîmé ("parent snapshot ... not found"),
+# on le vide et on réessaie, puis on tente l'ancien moteur de construction.
+if ! docker build -t rbac-app:tp .; then
+  echo "Échec de construction : nettoyage du cache Docker et nouvel essai..."
+  docker builder prune -af >/dev/null 2>&1 || true
+  if ! docker build --no-cache -t rbac-app:tp .; then
+    echo "Nouvel essai avec l'ancien moteur de construction..."
+    DOCKER_BUILDKIT=0 docker build --no-cache -t rbac-app:tp .
+  fi
+fi
+k3d image import rbac-app:tp -c "$CLUSTER"
 
 # --- 4. PKI et certificat ----------------------------------------------
 say "Création de la PKI interne et demande du certificat"
