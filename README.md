@@ -44,7 +44,17 @@ audit_log : trace de chaque décision (autorisé / refusé + motif)
 ```bash
 docker compose up --build
 ```
-Puis `http://localhost:8080`.
+Puis `http://localhost:8080` (site) et `http://localhost:8081` (Adminer, pour voir la base).
+
+**Voir la base avec Adminer** (port 8081) : Système `MySQL`, Serveur `db`, Utilisateur `root`, Mot de passe `root`, Base `rbac_tp`.
+Après avoir créé un utilisateur dans le site, ouvrez la table `users` puis `user_roles` : il y apparaît.
+
+**Voir la base en ligne de commande** :
+```bash
+docker compose exec db mariadb -uroot -proot rbac_tp -e "SELECT id, login, full_name, active, created_at FROM users;"
+```
+
+**Repartir des données d'exemple** : `docker compose down -v` puis `docker compose up --build`.
 
 ### Option C – Linux en ligne de commande
 ```bash
