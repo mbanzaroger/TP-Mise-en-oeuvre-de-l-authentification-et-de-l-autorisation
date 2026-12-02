@@ -1,0 +1,31 @@
+# =====================================================================
+#  Certificat du site, obtenu et renouvelé automatiquement par cert-manager
+#  - durée volontairement courte (2 h) pour VOIR le renouvellement automatique
+#  - renouvelé 1 h avant expiration, soit environ toutes les heures
+#  Le résultat est stocké dans le secret "rbac-tls" (tls.crt, tls.key, ca.crt)
+# =====================================================================
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: rbac-tls
+  namespace: rbac-tp
+spec:
+  secretName: rbac-tls
+  commonName: rbac.localhost
+  dnsNames:
+    - rbac.localhost
+    - localhost
+  duration: 2h
+  renewBefore: 1h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always         # nouvelle clé privée à chaque renouvellement
+  usages:
+    - server auth
+    - digital signature
+    - key encipherment
+  issuerRef:
+    name: tp-ca
+    kind: ClusterIssuer
+    group: cert-manager.io

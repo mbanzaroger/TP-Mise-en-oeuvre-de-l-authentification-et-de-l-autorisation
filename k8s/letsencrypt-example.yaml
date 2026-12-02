@@ -1,0 +1,27 @@
+# =====================================================================
+#  EXEMPLE – Certificat public Let's Encrypt (NON appliqué par deploy.sh)
+#  Prérequis : un vrai nom de domaine qui pointe vers le cluster,
+#  et le port 80 joignable depuis Internet (défi HTTP-01).
+#  Impossible depuis Codespaces ou un poste local : c'est pourquoi le TP
+#  utilise une CA interne (tp-ca). Le fonctionnement de cert-manager est le même.
+#  Commencer par "staging" (limites de débit souples, certificat non reconnu).
+# =====================================================================
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt-staging
+spec:
+  acme:
+    server: https://acme-staging-v02.api.letsencrypt.org/directory
+    email: votre.adresse@example.com
+    privateKeySecretRef:
+      name: letsencrypt-staging-account
+    solvers:
+      - http01:
+          ingress:
+            ingressClassName: traefik
+---
+# Utilisation : dans 20-certificate.yaml, remplacer issuerRef par
+#   issuerRef: { name: letsencrypt-staging, kind: ClusterIssuer }
+# et dnsNames par votre domaine (ex. rbac.mondomaine.fr).
+# En production : server https://acme-v02.api.letsencrypt.org/directory

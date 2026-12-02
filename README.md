@@ -108,6 +108,17 @@ bash scripts/analyse-https.sh google.com localhost:8443    # comparaison avec no
 ```
 Le rapport est écrit dans `docs/analyse-https.md`.
 
+### TP – Gestion automatisée des certificats (cert-manager)
+
+Fiche du TP : [`docs/TP-CERT-MANAGER.md`](docs/TP-CERT-MANAGER.md). Cluster Kubernetes local (k3d) + cert-manager + Traefik :
+```bash
+bash k8s/deploy.sh        # déploie tout (3 à 5 min)
+bash k8s/verify.sh        # vérifie le certificat, la chaîne de confiance et l'accès HTTPS
+bash k8s/renew-demo.sh    # montre le renouvellement
+bash k8s/destroy.sh       # supprime le cluster
+```
+Accès : port **9443** (HTTPS) ; le port 9080 redirige vers HTTPS.
+
 ## Mot de passe oublié
 
 **Depuis le site (administrateur)** : *Utilisateurs* → **Réinitialiser le mot de passe** (page `reset_password.php`).

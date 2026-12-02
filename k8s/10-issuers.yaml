@@ -1,0 +1,42 @@
+# =====================================================================
+#  PKI interne gérée par cert-manager
+#
+#   ClusterIssuer "selfsigned"     -> signe la CA racine (auto-signée)
+#   Certificate   "tp-root-ca"     -> CA racine du TP (secret tp-root-ca)
+#   ClusterIssuer "tp-ca"          -> émet les certificats des services,
+#                                     signés par la CA racine
+# =====================================================================
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: selfsigned
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: tp-root-ca
+  namespace: cert-manager          # un ClusterIssuer de type CA lit son secret ici
+spec:
+  isCA: true
+  commonName: TP RBAC Root CA
+  subject:
+    organizations: ["CESI - TP RBAC"]
+  secretName: tp-root-ca
+  duration: 87600h                 # 10 ans : une racine vit longtemps
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    name: selfsigned
+    kind: ClusterIssuer
+    group: cert-manager.io
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: tp-ca
+spec:
+  ca:
+    secretName: tp-root-ca

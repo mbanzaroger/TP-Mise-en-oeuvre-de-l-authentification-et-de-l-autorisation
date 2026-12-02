@@ -2,3 +2,4 @@
 *.log
 .env
 certs/
+k8s/tp-root-ca.crt
