@@ -1,0 +1,101 @@
+# TP – Contrôle d'accès par rôles (RBAC) en PHP / MySQL
+
+Application web qui répond aux 4 objectifs du TP :
+
+| Objectif | Page | Ce qu'on y fait |
+|---|---|---|
+| Créer des utilisateurs | `users.php` | Création (mot de passe haché), activation/désactivation, suppression, changement de mot de passe |
+| Définir des rôles | `roles.php` | Création de rôles, matrice utilisateurs × rôles |
+| Restreindre l'accès aux ressources | `resources.php` | Matrice rôles × actions (lire, écrire, supprimer, administrer) par ressource, verrouillage |
+| Vérifier les permissions | `check.php`, `resource.php`, `audit.php` | Test d'un accès, permissions effectives, accès réel avec erreur 403, journal |
+
+## Structure
+
+```
+rbac-tp/
+├── inc/bootstrap.php   # BDD, session, auth, moteur de décision RBAC, CSRF, mise en page
+├── sql/schema.sql      # Tables + données d'exemple
+├── public/             # Racine web
+│   ├── login.php / logout.php
+│   ├── index.php       # "Mon espace" : mes droits sur chaque ressource
+│   ├── resource.php    # Ouverture réelle d'une ressource (contrôle serveur, 403)
+│   ├── users.php  roles.php  resources.php  check.php  audit.php
+│   └── style.css
+├── Dockerfile / docker-compose.yml
+```
+
+## Modèle de données
+
+```
+users ──< user_roles >── roles ──< permissions >── resources
+                                    (action)
+audit_log : trace de chaque décision (autorisé / refusé + motif)
+```
+
+## Installation
+
+### Option A – XAMPP / WAMP / MAMP
+1. Copier le dossier `rbac-tp` dans `htdocs` (ou `www`).
+2. phpMyAdmin → onglet SQL → exécuter `sql/schema.sql`.
+3. Dans `inc/bootstrap.php`, mettre vos identifiants MySQL (sous XAMPP : `DB_USER = 'root'`, `DB_PASS = ''`).
+4. Ouvrir `http://localhost/rbac-tp/public/login.php`.
+
+### Option B – Docker
+```bash
+docker compose up --build
+```
+Puis `http://localhost:8080`.
+
+### Option C – Linux en ligne de commande
+```bash
+sudo mysql < sql/schema.sql
+sudo mysql -e "CREATE USER 'rbac'@'localhost' IDENTIFIED BY 'rbac_pass';
+               GRANT SELECT,INSERT,UPDATE,DELETE ON rbac_tp.* TO 'rbac'@'localhost';"
+php -S localhost:8080 -t public
+```
+Le compte MySQL de l'application n'a que les droits SELECT / INSERT / UPDATE / DELETE : le moindre privilège s'applique aussi à la base.
+
+## Comptes de test
+
+| Identifiant | Mot de passe | Rôle | Particularité |
+|---|---|---|---|
+| amartin | Admin123! | Administrateur | Accès à la console |
+| bdiallo | Rh123! | RH | Lit/écrit les dossiers du personnel |
+| cpetit | Dev123! | Développeur | Lit la prod, écrit sur le dépôt de code |
+| dnguyen | Invite123! | Invité | **Compte désactivé** : connexion refusée |
+
+## Règles de décision (`decide()` dans `inc/bootstrap.php`)
+
+Tout est refusé par défaut. Les règles sont appliquées dans cet ordre :
+1. compte désactivé → **refus**
+2. ressource verrouillée et aucun rôle « administrer » dessus → **refus**
+3. au moins un rôle de l'utilisateur accorde l'action → **autorisé**
+4. sinon → **refus**
+
+La console d'administration est elle-même une ressource (id 1, verrouillée) : l'application se protège avec son propre modèle RBAC.
+
+## Scénarios de vérification (pour le compte rendu)
+
+| # | Connecté en | Action | Résultat attendu |
+|---|---|---|---|
+| 1 | dnguyen | Connexion | Refusée : compte désactivé |
+| 2 | bdiallo | Ouvrir `users.php` | 403 : console verrouillée |
+| 3 | bdiallo | Écrire sur « Dossiers du personnel » | Autorisé (rôle RH) |
+| 4 | bdiallo | Supprimer sur « Dossiers du personnel » | 403 |
+| 5 | cpetit | Ouvrir « Sauvegardes » | 403 : ressource verrouillée |
+| 6 | cpetit | Écrire sur « Serveur de production » | Refusé : le rôle Développeur n'a que « lire » |
+| 7 | amartin | Retirer son propre rôle Administrateur | Refusé par le garde-fou |
+| 8 | amartin | Créer un utilisateur « Invité » puis se connecter avec | Seul le Wiki interne est accessible en lecture |
+
+Chaque test apparaît dans `audit.php` (filtre « Refusés »).
+
+## Sécurité mise en œuvre
+- Mots de passe hachés (`password_hash` / bcrypt)
+- Requêtes préparées PDO (pas d'injection SQL)
+- Échappement HTML de toutes les sorties (pas de XSS)
+- Jeton CSRF sur tous les formulaires POST
+- `session_regenerate_id` à la connexion, cookie HttpOnly et SameSite
+- Limite de 5 tentatives de connexion par session
+- Contrôle d'accès **côté serveur** sur chaque page et chaque action
+- Garde-fou : impossible de supprimer le dernier accès administrateur
+- Journal d'audit de toutes les décisions
