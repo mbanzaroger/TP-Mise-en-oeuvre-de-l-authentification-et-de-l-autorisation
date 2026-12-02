@@ -44,7 +44,7 @@ audit_log : trace de chaque décision (autorisé / refusé + motif)
 ```bash
 docker compose up --build
 ```
-Puis `http://localhost:8080` (site) et `http://localhost:8081` (Adminer, pour voir la base).
+Puis `https://localhost:8443` (site en HTTPS ; `http://localhost:8080` y redirige) et `http://localhost:8081` (Adminer, pour voir la base).
 
 **Voir la base avec Adminer** (port 8081) : Système `MySQL`, Serveur `db`, Utilisateur `root`, Mot de passe `root`, Base `rbac_tp`.
 Après avoir créé un utilisateur dans le site, ouvrez la table `users` puis `user_roles` : il y apparaît.
@@ -64,6 +64,35 @@ sudo mysql -e "CREATE USER 'rbac'@'localhost' IDENTIFIED BY 'rbac_pass';
 php -S localhost:8080 -t public
 ```
 Le compte MySQL de l'application n'a que les droits SELECT / INSERT / UPDATE / DELETE : le moindre privilège s'applique aussi à la base.
+
+## HTTPS
+
+Tous les échanges passent en HTTPS (TLS 1.2 / 1.3 uniquement).
+
+| Port | Rôle |
+|---|---|
+| 8443 | Site en **HTTPS** |
+| 8080 | HTTP : redirige automatiquement (301) vers HTTPS |
+| 8081 | Adminer (outil de développement) |
+
+Mise en œuvre :
+- **Apache** (`docker/apache-ssl.conf`) : redirection HTTP → HTTPS, TLS 1.2/1.3, chiffrements modernes (ECDHE + AES-GCM / ChaCha20), HSTS.
+- **Certificat** auto-signé généré à la construction de l'image (`scripts/generate-cert.sh`). En production, on utiliserait un certificat d'une autorité reconnue (Let's Encrypt).
+- **PHP** (`inc/bootstrap.php`) : cookie de session `__Host-` avec `Secure`, `HttpOnly`, `SameSite=Strict` ; en-têtes `Content-Security-Policy`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`.
+
+**En local** (`https://localhost:8443`) : le navigateur affiche un avertissement car le certificat est auto-signé → *Paramètres avancés* → *Continuer vers localhost*.
+
+**Dans GitHub Codespaces** : onglet *Ports* → clic droit sur **8443** → *Modifier le protocole du port* → **HTTPS**, puis ouvrir 🌐.
+
+**Vérifier en ligne de commande** :
+```bash
+curl -I http://localhost:8080/login.php           # 301 vers https
+curl -kI https://localhost:8443/login.php         # en-têtes de sécurité, cookie Secure
+openssl s_client -connect localhost:8443 -tls1_1 </dev/null   # refusé
+openssl s_client -connect localhost:8443 -tls1_3 </dev/null 2>/dev/null | grep -E "Protocol|Cipher"
+```
+
+**Sous XAMPP** : activer le module SSL d'Apache (fourni avec XAMPP), puis ajouter `SetEnv FORCE_HTTPS 1` dans `public/.htaccess` pour que PHP redirige toute requête HTTP vers HTTPS.
 
 ## Mot de passe oublié
 
@@ -121,6 +150,9 @@ La console d'administration est elle-même une ressource (id 1, verrouillée) : 
 Chaque test apparaît dans `audit.php` (filtre « Refusés »).
 
 ## Sécurité mise en œuvre
+- **HTTPS obligatoire** : redirection HTTP → HTTPS, TLS 1.2/1.3, HSTS
+- Cookie de session `__Host-`, `Secure`, `HttpOnly`, `SameSite=Strict`
+- En-têtes CSP, X-Frame-Options, X-Content-Type-Options, Referrer-Policy
 - Mots de passe hachés (`password_hash` / bcrypt)
 - Requêtes préparées PDO (pas d'injection SQL)
 - Échappement HTML de toutes les sorties (pas de XSS)

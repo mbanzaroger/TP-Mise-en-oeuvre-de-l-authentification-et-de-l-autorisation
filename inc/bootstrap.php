@@ -13,8 +13,38 @@ const DB_PASS = 'rbac_pass';
 const ACTIONS = ['lire', 'ecrire', 'supprimer', 'administrer'];
 const ADMIN_RESOURCE = 1; // "Console d'administration"
 
-if (PHP_SAPI !== 'cli') {   // pas de session pour les scripts en ligne de commande
-    session_set_cookie_params(['httponly' => true, 'samesite' => 'Strict']);
+// ------------------------------------------------------------ HTTPS
+// Vrai si la requête arrive en HTTPS (directement, ou via un proxy comme Codespaces)
+function is_https(): bool {
+    return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
+}
+
+if (PHP_SAPI !== 'cli') {   // pas de session ni d'en-têtes pour les scripts en ligne de commande
+    // FORCE_HTTPS=1 : toute requête HTTP est redirigée vers HTTPS (utile sous XAMPP)
+    if (getenv('FORCE_HTTPS') === '1' && !is_https()) {
+        header('Location: https://' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'], true, 301);
+        exit;
+    }
+
+    // En-têtes de sécurité
+    header('X-Content-Type-Options: nosniff');            // pas de devinette du type de fichier
+    header('X-Frame-Options: DENY');                      // pas d'affichage dans une iframe (clickjacking)
+    header('Referrer-Policy: same-origin');
+    header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; "
+         . "style-src 'self' 'unsafe-inline'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'");
+    // HSTS : le navigateur n'utilisera plus que HTTPS pour ce site pendant 1 an
+    // (sous Docker, c'est Apache qui l'envoie : HSTS_BY_SERVER=1)
+    if (is_https() && getenv('HSTS_BY_SERVER') !== '1') header('Strict-Transport-Security: max-age=31536000');
+
+    // Cookie de session : jamais lisible en JavaScript, jamais envoyé par un autre site,
+    // et en HTTPS jamais envoyé en clair (Secure). Le préfixe __Host- interdit qu'un
+    // sous-domaine le remplace.
+    $https = is_https();
+    session_name($https ? '__Host-RBACSESSID' : 'RBACSESSID');
+    session_set_cookie_params(['path' => '/', 'secure' => $https, 'httponly' => true, 'samesite' => 'Strict']);
+    ini_set('session.use_strict_mode', '1');
+    ini_set('session.use_only_cookies', '1');
     session_start();
 }
 

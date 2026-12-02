@@ -8,8 +8,12 @@ services:
       - dbdata:/var/lib/mysql          # les données survivent aux redémarrages
   app:
     build: .
-    ports: ["8080:80"]
+    ports:
+      - "8080:80"     # HTTP : redirige automatiquement vers HTTPS
+      - "8443:443"    # HTTPS
     environment:
+      SERVER_NAME: localhost
+      HTTPS_PORT: "8443"
       DB_HOST: db
       DB_USER: root
       DB_PASS: root
