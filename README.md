@@ -99,6 +99,15 @@ openssl s_client -connect localhost:8443 -tls1_3 </dev/null 2>/dev/null | grep -
 
 **Sous XAMPP** : activer le module SSL d'Apache (fourni avec XAMPP), puis ajouter `SetEnv FORCE_HTTPS 1` dans `public/.htaccess` pour que PHP redirige toute requête HTTP vers HTTPS.
 
+### TP – Analyse de connexions HTTPS
+
+Fiche du TP : [`docs/TP-HTTPS.md`](docs/TP-HTTPS.md). Analyse automatique (certificat, CA, chaîne de confiance, expiration, version TLS) :
+```bash
+bash scripts/analyse-https.sh                              # google.com github.com cesi.fr
+bash scripts/analyse-https.sh google.com localhost:8443    # comparaison avec notre site
+```
+Le rapport est écrit dans `docs/analyse-https.md`.
+
 ## Mot de passe oublié
 
 **Depuis le site (administrateur)** : *Utilisateurs* → **Réinitialiser le mot de passe** (page `reset_password.php`).
