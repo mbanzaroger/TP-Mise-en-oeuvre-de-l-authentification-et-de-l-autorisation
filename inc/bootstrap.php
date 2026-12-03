@@ -20,6 +20,14 @@ function is_https(): bool {
         || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
 }
 
+// Chemin de base de l'application ("" à la racine, "/rbac-tp/public" sous XAMPP),
+// pour que les liens fonctionnent aussi depuis les sous-dossiers oidc/, api/, client/
+define('BASE', PHP_SAPI === 'cli' ? '' :
+    preg_replace('#/(oidc|api|client)$#', '', rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'])), '/')));
+function url(string $path): string { return BASE . '/' . ltrim($path, '/'); }
+
+// API_MODE : points d'accès machine (OAuth2, API) sans session ni CSRF.
+// L'authentification s'y fait par jeton (Bearer) ou par secret client.
 if (PHP_SAPI !== 'cli') {   // pas de session ni d'en-têtes pour les scripts en ligne de commande
     // FORCE_HTTPS=1 : toute requête HTTP est redirigée vers HTTPS (utile sous XAMPP)
     if (getenv('FORCE_HTTPS') === '1' && !is_https()) {
@@ -45,7 +53,7 @@ if (PHP_SAPI !== 'cli') {   // pas de session ni d'en-têtes pour les scripts en
     session_set_cookie_params(['path' => '/', 'secure' => $https, 'httponly' => true, 'samesite' => 'Strict']);
     ini_set('session.use_strict_mode', '1');
     ini_set('session.use_only_cookies', '1');
-    session_start();
+    if (!defined('API_MODE')) session_start();
 }
 
 function db(): PDO {
@@ -79,11 +87,15 @@ function current_user(): ?array {
 
 function require_login(): array {
     $u = current_user();
-    if (!$u) { header('Location: login.php'); exit; }
+    if (!$u) {
+        // revenir à la page demandée après connexion (ex. écran d'autorisation OAuth2)
+        $_SESSION['after_login'] = $_SERVER['REQUEST_URI'];
+        header('Location: ' . url('login.php')); exit;
+    }
     // Mot de passe réinitialisé par un admin : changement obligatoire avant toute autre page
     if (!empty($u['must_change_password'])
         && !in_array(basename($_SERVER['SCRIPT_NAME']), ['change_password.php', 'logout.php'], true)) {
-        header('Location: change_password.php'); exit;
+        header('Location: ' . url('change_password.php')); exit;
     }
     return $u;
 }
@@ -177,7 +189,7 @@ function csrf(): string {
     return '<input type="hidden" name="csrf" value="' . $_SESSION['csrf'] . '">';
 }
 function check_csrf(): void {
-    if (PHP_SAPI !== 'cli' && $_SERVER['REQUEST_METHOD'] === 'POST' &&
+    if (PHP_SAPI !== 'cli' && !defined('API_MODE') && $_SERVER['REQUEST_METHOD'] === 'POST' &&
         !hash_equals($_SESSION['csrf'] ?? '', $_POST['csrf'] ?? '')) {
         http_response_code(400); exit('Jeton CSRF invalide.');
     }
@@ -196,19 +208,19 @@ function redirect(string $to): never { header("Location: $to"); exit; }
 function page_start(string $title, ?array $u = null): void {
     $nav = '';
     if ($u) {
-        $links = ['index.php' => 'Mon espace'];
+        $links = ['index.php' => 'Mon espace', 'client/index.php' => 'OAuth2 / OIDC', 'jwt.php' => 'Outil JWT'];
         if (can(ADMIN_RESOURCE, 'administrer')) $links += [
             'users.php' => '1 · Utilisateurs', 'roles.php' => '2 · Rôles',
             'resources.php' => '3 · Ressources', 'check.php' => '4 · Vérification',
             'audit.php' => 'Journal'];
-        $cur = basename($_SERVER['SCRIPT_NAME']);
+        $cur = substr($_SERVER['SCRIPT_NAME'], strlen(BASE) + 1);
         foreach ($links as $href => $label)
-            $nav .= '<a href="' . $href . '"' . ($cur === $href ? ' class="on"' : '') . '>' . e($label) . '</a>';
-        $nav .= '<span class="me">' . e($u['login']) . ' · <a href="logout.php">Déconnexion</a></span>';
+            $nav .= '<a href="' . url($href) . '"' . ($cur === $href ? ' class="on"' : '') . '>' . e($label) . '</a>';
+        $nav .= '<span class="me">' . e($u['login']) . ' · <a href="' . url('logout.php') . '">Déconnexion</a></span>';
     }
     echo '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>' . e($title) . ' · RBAC</title><link rel="stylesheet" href="style.css"></head><body>
+<title>' . e($title) . ' · RBAC</title><link rel="stylesheet" href="' . url('style.css') . '"></head><body>
 <header><div class="wrap"><strong>Contrôle d\'accès RBAC</strong><nav>' . $nav . '</nav></div></header>
 <main class="wrap"><h1>' . e($title) . '</h1>' . flash();
 }

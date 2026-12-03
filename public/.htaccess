@@ -1,0 +1,7 @@
+# Transmet l'en-tête Authorization (jetons Bearer) à PHP
+CGIPassAuth On
+RewriteEngine On
+RewriteCond %{HTTP:Authorization} .
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+# Adresse standard de découverte OpenID Connect
+RewriteRule ^\.well-known/openid-configuration$ oidc/discovery.php [L]

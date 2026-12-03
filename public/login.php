@@ -20,7 +20,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $_SESSION['uid'] = $u['id'];
         $_SESSION['tries'] = 0;
         audit($login, 'connexion', 'Application', true, 'Connexion réussie');
-        redirect('index.php');
+        // retour à la page demandée (ex. autorisation OAuth2) : chemin local uniquement
+        $next = $_SESSION['after_login'] ?? '';
+        unset($_SESSION['after_login']);
+        redirect(preg_match('#^/(?!/)[^\s\\\\]*$#', $next) ? $next : 'index.php');
     }
 }
 page_start('Connexion');

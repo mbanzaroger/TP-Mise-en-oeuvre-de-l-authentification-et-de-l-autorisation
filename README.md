@@ -134,6 +134,16 @@ Fiche du TP : [`docs/TP-SERVICES-MTLS.md`](docs/TP-SERVICES-MTLS.md). `service-c
 bash k8s/services-mtls.sh
 ```
 
+### TP – Sécurisation d'une API avec JWT et OAuth2 / OIDC
+
+Fiche du TP : [`docs/TP-JWT-OAUTH2.md`](docs/TP-JWT-OAUTH2.md). L'application devient serveur d'autorisation OpenID Connect
+(jetons JWT RS256) et API protégée. Menus **OAuth2 / OIDC** et **Outil JWT** ; en ligne de commande :
+```bash
+docker compose exec -T db mariadb -uroot -proot < sql/migration_002_oauth.sql   # une fois, base existante
+docker compose up -d --build
+bash scripts/oauth-demo.sh
+```
+
 ## Mot de passe oublié
 
 **Depuis le site (administrateur)** : *Utilisateurs* → **Réinitialiser le mot de passe** (page `reset_password.php`).
