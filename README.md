@@ -127,6 +127,13 @@ bash k8s/mtls.sh          # déploie le mTLS et vérifie l'authentification bidi
 ```
 `https://mtls.localhost:9443` exige un certificat client signé par la CA clients (cert-manager).
 
+### TP – Communication sécurisée entre deux services
+
+Fiche du TP : [`docs/TP-SERVICES-MTLS.md`](docs/TP-SERVICES-MTLS.md). `service-commandes` appelle `api-paiement` en mTLS (certificats client / serveur émis par cert-manager) :
+```bash
+bash k8s/services-mtls.sh
+```
+
 ## Mot de passe oublié
 
 **Depuis le site (administrateur)** : *Utilisateurs* → **Réinitialiser le mot de passe** (page `reset_password.php`).

@@ -1,0 +1,235 @@
+# =====================================================================
+#  TP – Deux services, certificats client / serveur, communication sécurisée
+#
+#   service-commandes  ──── mTLS (TLS 1.2/1.3) ────►  api-paiement
+#   (client : certificat              (serveur : certificat "server auth",
+#    "client auth")                    exige et vérifie le certificat client,
+#                                      n'autorise que service-commandes)
+#
+#  Tous les certificats sont émis et renouvelés par cert-manager,
+#  avec une CA dédiée aux services ("TP Services CA").
+# =====================================================================
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: tp-services
+---
+# ---------- PKI des services ----------
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: services-ca
+  namespace: tp-services
+spec:
+  isCA: true
+  commonName: TP Services CA
+  subject: { organizations: ["CESI - TP"] }
+  secretName: services-ca
+  duration: 87600h
+  privateKey: { algorithm: ECDSA, size: 256 }
+  issuerRef: { name: selfsigned, kind: ClusterIssuer, group: cert-manager.io }
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: services-ca-issuer
+  namespace: tp-services
+spec:
+  ca: { secretName: services-ca }
+---
+# Certificat SERVEUR de api-paiement : couvre ses noms DNS dans le cluster
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: api-paiement-tls
+  namespace: tp-services
+spec:
+  secretName: api-paiement-tls
+  commonName: api-paiement
+  subject: { organizations: ["CESI - TP"], organizationalUnits: ["services"] }
+  dnsNames:
+    - api-paiement
+    - api-paiement.tp-services
+    - api-paiement.tp-services.svc
+    - api-paiement.tp-services.svc.cluster.local
+  duration: 24h
+  renewBefore: 8h
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Always }
+  usages: [server auth, digital signature, key encipherment]
+  issuerRef: { name: services-ca-issuer, kind: Issuer, group: cert-manager.io }
+---
+# Certificat CLIENT de service-commandes : son identité est le CN
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: service-commandes-tls
+  namespace: tp-services
+spec:
+  secretName: service-commandes-tls
+  commonName: service-commandes
+  subject: { organizations: ["CESI - TP"], organizationalUnits: ["services"] }
+  duration: 24h
+  renewBefore: 8h
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Always }
+  usages: [client auth, digital signature]
+  issuerRef: { name: services-ca-issuer, kind: Issuer, group: cert-manager.io }
+---
+# Contre-exemple : service authentifié (bonne CA) mais NON autorisé par api-paiement
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: service-inconnu-tls
+  namespace: tp-services
+spec:
+  secretName: service-inconnu-tls
+  commonName: service-inconnu
+  subject: { organizations: ["CESI - TP"], organizationalUnits: ["services"] }
+  duration: 24h
+  privateKey: { algorithm: ECDSA, size: 256 }
+  usages: [client auth, digital signature]
+  issuerRef: { name: services-ca-issuer, kind: Issuer, group: cert-manager.io }
+---
+# ---------- Service SERVEUR : api-paiement (nginx) ----------
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: api-paiement-conf
+  namespace: tp-services
+data:
+  api.conf: |
+    # Seul service-commandes est autorisé (autorisation APRÈS authentification)
+    map $ssl_client_s_dn $client_autorise {
+        "~(^|,)CN=service-commandes(,|$)"  1;
+        default                            0;
+    }
+    
+    server {
+        listen 8443 ssl;
+        server_name api-paiement;
+    
+        # Identité du SERVEUR (certificat émis par cert-manager)
+        ssl_certificate     /tls/tls.crt;
+        ssl_certificate_key /tls/tls.key;
+        ssl_protocols       TLSv1.2 TLSv1.3;
+    
+        # mTLS : le CLIENT doit présenter un certificat signé par la CA des services
+        ssl_client_certificate /tls/ca.crt;
+        ssl_verify_client      on;
+        ssl_verify_depth       2;
+    
+        default_type application/json;
+        error_page 496 = @sans_certificat;       # aucun certificat client
+        error_page 495 = @certificat_refuse;     # certificat invalide / CA inconnue
+    
+        location @sans_certificat {
+            return 401 '{"service":"api-paiement","statut":"REFUSE","raison":"aucun certificat client presente"}\n';
+        }
+        location @certificat_refuse {
+            return 401 '{"service":"api-paiement","statut":"REFUSE","raison":"certificat client non reconnu","detail":"$ssl_client_verify"}\n';
+        }
+    
+        location / {
+            if ($client_autorise = 0) {
+                return 403 '{"service":"api-paiement","statut":"INTERDIT","raison":"client authentifie mais non autorise","client":"$ssl_client_s_dn"}\n';
+            }
+            return 200 '{"service":"api-paiement","statut":"OK","message":"paiement accepte","client":"$ssl_client_s_dn","emetteur":"$ssl_client_i_dn","verification":"$ssl_client_verify","tls":"$ssl_protocol","chiffrement":"$ssl_cipher"}\n';
+        }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-paiement
+  namespace: tp-services
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: api-paiement } }
+  template:
+    metadata: { labels: { app: api-paiement } }
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:stable-alpine
+          # nginx relit ses certificats toutes les 5 min : un certificat
+          # renouvelé par cert-manager est pris en compte sans redémarrage
+          command: ["sh", "-c", "(while sleep 300; do nginx -s reload; done) & exec nginx -g 'daemon off;'"]
+          ports: [{ containerPort: 8443 }]
+          volumeMounts:
+            - { name: conf, mountPath: /etc/nginx/conf.d, readOnly: true }
+            - { name: tls, mountPath: /tls, readOnly: true }
+          readinessProbe:
+            tcpSocket: { port: 8443 }
+            periodSeconds: 5
+      volumes:
+        - name: conf
+          configMap: { name: api-paiement-conf }
+        - name: tls
+          secret: { secretName: api-paiement-tls }   # tls.crt, tls.key, ca.crt (CA des services)
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-paiement
+  namespace: tp-services
+spec:
+  selector: { app: api-paiement }
+  ports: [{ port: 8443, targetPort: 8443 }]
+---
+# ---------- Service CLIENT : service-commandes ----------
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: service-commandes
+  namespace: tp-services
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: service-commandes } }
+  template:
+    metadata: { labels: { app: service-commandes } }
+    spec:
+      containers:
+        - name: client
+          image: curlimages/curl:latest
+          command: ["sh", "-c"]
+          # Toutes les 10 s : appel de l'API avec son certificat client (--cert/--key)
+          # et vérification du serveur avec la CA des services (--cacert)
+          args:
+            - |
+              while true; do
+                R=$(curl -s --max-time 5 \
+                      --cacert /tls/ca.crt --cert /tls/tls.crt --key /tls/tls.key \
+                      -w ' [HTTP %{http_code}]' \
+                      https://api-paiement.tp-services.svc:8443/paiement)
+                echo "$(date '+%H:%M:%S') service-commandes -> api-paiement : $R"
+                sleep 10
+              done
+          volumeMounts:
+            - { name: tls, mountPath: /tls, readOnly: true }
+      volumes:
+        - name: tls
+          secret: { secretName: service-commandes-tls, defaultMode: 0444 }
+---
+# ---------- Pod de test : rejoue les contre-exemples ----------
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: testeur
+  namespace: tp-services
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: testeur } }
+  template:
+    metadata: { labels: { app: testeur } }
+    spec:
+      containers:
+        - name: curl
+          image: curlimages/curl:latest
+          command: ["sleep", "infinity"]
+          volumeMounts:
+            - { name: inconnu, mountPath: /certs/inconnu, readOnly: true }
+            - { name: intrus, mountPath: /certs/intrus, readOnly: true }
+      volumes:
+        - name: inconnu
+          secret: { secretName: service-inconnu-tls, defaultMode: 0444 }
+        - name: intrus                      # créé par services-mtls.sh (CA pirate)
+          secret: { secretName: intrus-tls, defaultMode: 0444, optional: true }
