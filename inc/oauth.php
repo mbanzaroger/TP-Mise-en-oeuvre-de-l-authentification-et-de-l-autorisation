@@ -15,6 +15,22 @@ const CODE_TTL         = 60;           // code d'autorisation : 60 s, usage uniq
 const API_AUDIENCE     = 'rbac-api';   // "aud" attendu par l'API
 const CLOCK_SKEW       = 30;           // tolérance d'horloge (s)
 
+// Crée les tables OAuth2 si la base date d'avant ce TP (applique sql/migration_002_oauth.sql).
+// Nécessite le droit CREATE (c'est le cas avec root sous Docker et Kubernetes).
+function ensure_oauth_schema(): void {
+    if (PHP_SAPI !== 'cli' && q("SHOW TABLES LIKE 'oauth_clients'")->fetch()) return;
+    $sql = (string)file_get_contents(__DIR__ . '/../sql/migration_002_oauth.sql');
+    $sql = preg_replace('/^\s*(USE|SET NAMES)\b[^;]*;/mi', '', $sql);   // la connexion est déjà sur la bonne base
+    try {
+        db()->exec($sql);
+    } catch (PDOException $ex) {
+        http_response_code(500);
+        exit('Tables OAuth2 absentes et création impossible (' . e($ex->getMessage()) . ').<br>'
+           . 'Appliquez la migration : <code>docker compose exec -T db mariadb -uroot -proot &lt; sql/migration_002_oauth.sql</code>');
+    }
+}
+ensure_oauth_schema();
+
 const SCOPES = [
     'openid'         => 'Vous identifier (OpenID Connect)',
     'profile'        => 'Voir votre nom',
